@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/standards/company-relationship-standard.json",
+  "title": "Company Relationship Standard",
+  "description": "Company-wide requirements for CALM relationships.",
+  "allOf": [
+    { "$ref": "https://calm.finos.org/release/1.1/meta/core.json#/defs/relationship" },
+    {
+      "type": "object",
+      "properties": {
+        "dataClassification": {
+          "type": "string",
+          "enum": ["public", "internal", "confidential", "restricted"],
+          "description": "Data classification for the relationship."
+        },
+        "encrypted": {
+          "type": "boolean",
+          "description": "Whether the connection is encrypted in transit."
+        }
+      },
+      "required": ["dataClassification", "encrypted"]
+    }
+  ]
+}

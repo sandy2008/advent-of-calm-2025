@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://acme.com/patterns/notification-service-pattern.json",
+  "title": "Notification Service Pattern",
+  "description": "Structural pattern for Acme Corp notification services.",
+  "type": "object",
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "minItems": 6,
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "notification-api" },
+            "node-type": { "const": "service" },
+            "name": { "const": "Notification API" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "message-queue" },
+            "node-type": { "const": "queue" },
+            "name": { "const": "Message Queue" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "message-processor" },
+            "node-type": { "const": "service" },
+            "name": { "const": "Message Processor" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "email-delivery" },
+            "node-type": { "const": "system" },
+            "name": { "const": "Email Delivery" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "sms-delivery" },
+            "node-type": { "const": "system" },
+            "name": { "const": "SMS Delivery" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "message-store" },
+            "node-type": { "const": "database" },
+            "name": { "const": "Message Store" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        }
+      ]
+    },
+    "relationships": {
+      "type": "array",
+      "minItems": 5,
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "api-to-queue" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": { "node": "notification-api" },
+                  "destination": { "node": "message-queue" }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "queue-to-processor" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": { "node": "message-queue" },
+                  "destination": { "node": "message-processor" }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "processor-to-email" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": { "node": "message-processor" },
+                  "destination": { "node": "email-delivery" }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "processor-to-sms" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": { "node": "message-processor" },
+                  "destination": { "node": "sms-delivery" }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "processor-to-store" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": { "node": "message-processor" },
+                  "destination": { "node": "message-store" }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        }
+      ]
+    }
+  },
+  "required": ["nodes", "relationships"]
+}

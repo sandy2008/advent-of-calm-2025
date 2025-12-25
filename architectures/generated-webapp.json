@@ -1,0 +1,84 @@
+{
+  "nodes": [
+    {
+      "unique-id": "web-frontend",
+      "node-type": "webclient",
+      "name": "Web Frontend",
+      "description": "Browser-based web client for customer interactions.",
+      "costCenter": "CC-1001",
+      "owner": "frontend-team",
+      "environment": "production"
+    },
+    {
+      "unique-id": "api-service",
+      "node-type": "service",
+      "name": "API Service",
+      "description": "Backend API providing business logic and data access.",
+      "costCenter": "CC-2001",
+      "owner": "backend-team",
+      "environment": "production",
+      "interfaces": [
+        {
+          "unique-id": "api-https",
+          "protocol": "HTTPS",
+          "host": "api.webapp.example.com",
+          "port": 443,
+          "path": "/api"
+        }
+      ]
+    },
+    {
+      "unique-id": "app-database",
+      "node-type": "database",
+      "name": "Application Database",
+      "description": "Relational database storing application data.",
+      "costCenter": "CC-3001",
+      "owner": "data-team",
+      "environment": "production",
+      "interfaces": [
+        {
+          "unique-id": "db-postgres",
+          "protocol": "JDBC",
+          "host": "db.webapp.example.com",
+          "port": 5432,
+          "database": "appdb"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "frontend-to-api",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "web-frontend"
+          },
+          "destination": {
+            "node": "api-service"
+          }
+        }
+      },
+      "description": "Web frontend calls the API service for user requests.",
+      "dataClassification": "internal",
+      "encrypted": true
+    },
+    {
+      "unique-id": "api-to-database",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "api-service"
+          },
+          "destination": {
+            "node": "app-database"
+          }
+        }
+      },
+      "description": "API service reads and writes application data.",
+      "dataClassification": "confidential",
+      "encrypted": true
+    }
+  ],
+  "$schema": "https://example.com/patterns/web-app-pattern.json"
+}

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://calm.finos.org/release/1.1/meta/calm.json",
+  "metadata": {
+    "owner": "payments-team@example.com",
+    "version": "1.0.0",
+    "created": "2025-12-26",
+    "description": "Learning architecture for a payment processing service and supporting data store.",
+    "tags": ["learning", "payments", "demo"]
+  },
+  "nodes": [
+    {
+      "unique-id": "payments-platform",
+      "node-type": "system",
+      "name": "Payments Platform",
+      "description": "End-to-end platform that orchestrates customer payments."
+    },
+    {
+      "unique-id": "payment-service",
+      "node-type": "service",
+      "name": "Payment Processing Service",
+      "description": "Validates and processes card payments for checkout transactions.",
+      "interfaces": [
+        {
+          "unique-id": "payments-api",
+          "definition-url": "https://my-enterprise/patterns/rest-api-interface.json",
+          "config": {
+            "host": "api.payments.example.com",
+            "port": 443,
+            "basePath": "/api/v1",
+            "authentication": "OAuth2",
+            "description": "Public payment submission API.",
+            "version": "v1"
+          }
+        }
+      ],
+      "metadata": {
+        "tech-owner": "payments-platform-team",
+        "repository": "https://github.com/example/payment-service",
+        "deployment-type": "container",
+        "sla-tier": "tier-1"
+      }
+    },
+    {
+      "unique-id": "payment-db",
+      "node-type": "database",
+      "name": "Payments Database",
+      "description": "Stores payment intents, transaction records, and settlement status.",
+      "interfaces": [
+        {
+          "unique-id": "payments-db-conn",
+          "protocol": "JDBC",
+          "host": "db.payments.example.com",
+          "port": 5432,
+          "database": "payments"
+        }
+      ]
+    },
+    {
+      "unique-id": "customer",
+      "node-type": "actor",
+      "name": "Customer",
+      "description": "End user who submits a checkout payment."
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "customer-uses-payment-service",
+      "relationship-type": {
+        "interacts": {
+          "actor": "customer",
+          "nodes": ["payment-service"]
+        }
+      },
+      "description": "Customer initiates payment requests through the payment service."
+    },
+    {
+      "unique-id": "payment-service-connects-payment-db",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "payment-service",
+            "interfaces": ["payments-api"]
+          },
+          "destination": {
+            "node": "payment-db",
+            "interfaces": ["payments-db-conn"]
+          }
+        }
+      },
+      "description": "Payment service reads and writes transaction state to the database.",
+      "metadata": {
+        "latency-sla": "< 100ms",
+        "monitoring": true,
+        "circuit-breaker": true
+      }
+    },
+    {
+      "unique-id": "payments-platform-composed-of-core-services",
+      "relationship-type": {
+        "composed-of": {
+          "container": "payments-platform",
+          "nodes": ["payment-service", "payment-db"]
+        }
+      },
+      "description": "Payments platform is composed of the core service and its data store."
+    }
+  ]
+}

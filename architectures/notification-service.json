@@ -1,0 +1,420 @@
+{
+  "$schema": "https://acme.com/patterns/notification-service-pattern.json",
+  "title": "Acme Notification Service",
+  "description": "Notification service for delivering email and SMS alerts with a path for future push notifications.",
+  "adrs": [
+    "docs/adr/003-async-notification-processing.md"
+  ],
+  "metadata": {
+    "owner": "notifications-team",
+    "runbook": "https://runbooks.acme.com/notifications",
+    "monitoring-dashboard": "https://monitoring.acme.com/d/notifications",
+    "oncall-rotation": "https://pagerduty.acme.com/notifications"
+  },
+  "controls": {
+    "privacy": {
+      "description": "PII handling requirements for notification data.",
+      "requirements": [
+        {
+          "requirement-url": "https://acme.com/privacy/pii-handling",
+          "config": {
+            "data-classification": "confidential",
+            "retention-days": 30,
+            "deletion-capability": "on-request",
+            "anonymization": "email-masking"
+          }
+        }
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "unique-id": "notification-api",
+      "node-type": "service",
+      "name": "Notification API",
+      "description": "Public API for submitting notification requests.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "interfaces": [
+        {
+          "unique-id": "notification-api-rest",
+          "protocol": "HTTPS",
+          "host": "notify-api.acme.com",
+          "port": 443,
+          "path": "/v1/notifications"
+        }
+      ],
+      "controls": {
+        "authentication": {
+          "description": "API authentication requirements for inbound notification requests.",
+          "requirements": [
+            {
+              "requirement-url": "https://acme.com/security/api-authentication",
+              "config": {
+                "mechanism": "OAuth2",
+                "token-validation": "JWT",
+                "issuer": "https://idp.acme.com",
+                "required-scopes": ["notifications:write"]
+              }
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "deployment": "containers",
+        "scaling": "horizontal auto-scaling",
+        "healthcheck": "https://notify-api.acme.com/healthz",
+        "repository": "https://github.com/acme/notification-api"
+      }
+    },
+    {
+      "unique-id": "message-queue",
+      "node-type": "queue",
+      "name": "Message Queue",
+      "description": "Asynchronous queue for buffering notification jobs.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "interfaces": [
+        {
+          "unique-id": "queue-amqp",
+          "protocol": "AMQP",
+          "host": "mq.acme.com",
+          "port": 5672
+        }
+      ],
+      "metadata": {
+        "deployment": "managed-service",
+        "scaling": "managed throughput scaling",
+        "healthcheck": "https://mq.acme.com/health",
+        "repository": "https://github.com/acme/notification-queue"
+      }
+    },
+    {
+      "unique-id": "message-processor",
+      "node-type": "service",
+      "name": "Message Processor",
+      "description": "Worker service that processes queued notifications and dispatches delivery.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "metadata": {
+        "deployment": "containers",
+        "scaling": "queue depth auto-scaling",
+        "healthcheck": "https://notify-processor.acme.com/healthz",
+        "repository": "https://github.com/acme/notification-processor"
+      }
+    },
+    {
+      "unique-id": "email-delivery",
+      "node-type": "system",
+      "name": "Email Delivery",
+      "description": "Email delivery provider for outbound messages.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "interfaces": [
+        {
+          "unique-id": "email-smtp",
+          "protocol": "SMTP",
+          "host": "smtp.acme.com",
+          "port": 587
+        }
+      ],
+      "metadata": {
+        "deployment": "third-party",
+        "scaling": "provider-managed",
+        "repository": "https://github.com/acme/notification-email"
+      }
+    },
+    {
+      "unique-id": "sms-delivery",
+      "node-type": "system",
+      "name": "SMS Delivery",
+      "description": "SMS provider for outbound text notifications.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "interfaces": [
+        {
+          "unique-id": "sms-api",
+          "protocol": "HTTPS",
+          "host": "sms.acme.com",
+          "port": 443,
+          "path": "/v1/messages"
+        }
+      ],
+      "metadata": {
+        "deployment": "third-party",
+        "scaling": "provider-managed",
+        "repository": "https://github.com/acme/notification-sms"
+      }
+    },
+    {
+      "unique-id": "message-store",
+      "node-type": "database",
+      "name": "Message Store",
+      "description": "Persistent store for message history and delivery status.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "interfaces": [
+        {
+          "unique-id": "store-postgres",
+          "protocol": "JDBC",
+          "host": "notifications-db.acme.com",
+          "port": 5432,
+          "database": "notifications"
+        }
+      ],
+      "controls": {
+        "encryption-at-rest": {
+          "description": "Encryption requirements for message history storage.",
+          "requirements": [
+            {
+              "requirement-url": "https://acme.com/security/encryption-at-rest",
+              "config": {
+                "algorithm": "AES-256-GCM",
+                "key-management": "AWS KMS",
+                "key-rotation-days": 90
+              }
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "deployment": "managed-database",
+        "scaling": "read replicas",
+        "healthcheck": "https://notifications-db.acme.com/health",
+        "repository": "https://github.com/acme/notification-store"
+      }
+    },
+    {
+      "unique-id": "external-system",
+      "node-type": "system",
+      "name": "External System",
+      "description": "Upstream system that triggers notification requests.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "metadata": {
+        "deployment": "external",
+        "repository": "https://github.com/acme/external-system"
+      }
+    },
+    {
+      "unique-id": "identity-provider",
+      "node-type": "system",
+      "name": "Identity Provider",
+      "description": "Enterprise IdP for OAuth2 authentication.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "metadata": {
+        "deployment": "shared-service",
+        "repository": "https://github.com/acme/identity-provider"
+      }
+    },
+    {
+      "unique-id": "push-delivery",
+      "node-type": "system",
+      "name": "Push Delivery",
+      "description": "Planned push notification provider for Phase 2.",
+      "costCenter": "CC-5001",
+      "owner": "notifications-team",
+      "environment": "production",
+      "dataSensitivity": "confidential",
+      "contact": "#notifications-oncall",
+      "interfaces": [
+        {
+          "unique-id": "push-api",
+          "protocol": "HTTPS",
+          "host": "push.acme.com",
+          "port": 443,
+          "path": "/v1/push"
+        }
+      ],
+      "metadata": {
+        "deployment": "third-party",
+        "scaling": "provider-managed",
+        "repository": "https://github.com/acme/notification-push"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "api-to-queue",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "notification-api" },
+          "destination": { "node": "message-queue" }
+        }
+      },
+      "description": "API enqueues notification requests for asynchronous processing.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "asynchronous"
+    },
+    {
+      "unique-id": "queue-to-processor",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "message-queue" },
+          "destination": { "node": "message-processor" }
+        }
+      },
+      "description": "Processor consumes queued notification jobs.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "asynchronous"
+    },
+    {
+      "unique-id": "processor-to-email",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "message-processor" },
+          "destination": { "node": "email-delivery" }
+        }
+      },
+      "description": "Processor sends outbound email via the email provider.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "synchronous"
+    },
+    {
+      "unique-id": "processor-to-sms",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "message-processor" },
+          "destination": { "node": "sms-delivery" }
+        }
+      },
+      "description": "Processor sends outbound SMS via the SMS provider.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "synchronous"
+    },
+    {
+      "unique-id": "processor-to-store",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "message-processor" },
+          "destination": { "node": "message-store" }
+        }
+      },
+      "description": "Processor writes delivery status and message history.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "synchronous"
+    },
+    {
+      "unique-id": "external-to-api",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "external-system" },
+          "destination": { "node": "notification-api" }
+        }
+      },
+      "description": "External systems submit notification requests to the API.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "synchronous"
+    },
+    {
+      "unique-id": "api-to-idp",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "notification-api" },
+          "destination": { "node": "identity-provider" }
+        }
+      },
+      "description": "API validates OAuth2 tokens with the enterprise IdP.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "synchronous"
+    },
+    {
+      "unique-id": "processor-to-push",
+      "relationship-type": {
+        "connects": {
+          "source": { "node": "message-processor" },
+          "destination": { "node": "push-delivery" }
+        }
+      },
+      "description": "Processor can dispatch push notifications in Phase 2.",
+      "dataClassification": "confidential",
+      "encrypted": true,
+      "sla": "99.9%",
+      "interactionType": "synchronous"
+    }
+  ],
+  "flows": [
+    {
+      "unique-id": "welcome-email-flow",
+      "name": "User Registration Welcome Email",
+      "description": "Flow for sending a welcome email after user registration.",
+      "transitions": [
+        {
+          "relationship-unique-id": "external-to-api",
+          "sequence-number": 1,
+          "description": "External system submits a welcome email request.",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "api-to-idp",
+          "sequence-number": 2,
+          "description": "API validates the request with the IdP.",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "api-to-queue",
+          "sequence-number": 3,
+          "description": "Request is queued for asynchronous processing.",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "queue-to-processor",
+          "sequence-number": 4,
+          "description": "Processor receives the queued notification job.",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "processor-to-email",
+          "sequence-number": 5,
+          "description": "Email provider delivers the welcome email.",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "processor-to-store",
+          "sequence-number": 6,
+          "description": "Delivery status is recorded in the message store.",
+          "direction": "source-to-destination"
+        }
+      ]
+    }
+  ]
+}

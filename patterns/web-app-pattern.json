@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/patterns/web-app-pattern.json",
+  "title": "Web Application Pattern",
+  "description": "Pattern for a basic 3-tier web application.",
+  "type": "object",
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "web-frontend" },
+            "node-type": { "const": "webclient" },
+            "name": { "const": "Web Frontend" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "api-service" },
+            "node-type": { "const": "service" },
+            "name": { "const": "API Service" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "app-database" },
+            "node-type": { "const": "database" },
+            "name": { "const": "Application Database" }
+          },
+          "required": ["unique-id", "node-type", "name"]
+        }
+      ]
+    },
+    "relationships": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "frontend-to-api" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": {
+                    "node": "web-frontend"
+                  },
+                  "destination": {
+                    "node": "api-service"
+                  }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unique-id": { "const": "api-to-database" },
+            "relationship-type": {
+              "const": {
+                "connects": {
+                  "source": {
+                    "node": "api-service"
+                  },
+                  "destination": {
+                    "node": "app-database"
+                  }
+                }
+              }
+            }
+          },
+          "required": ["unique-id", "relationship-type"]
+        }
+      ]
+    }
+  },
+  "required": ["nodes", "relationships"]
+}

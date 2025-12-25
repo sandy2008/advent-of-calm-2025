@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://my-enterprise/patterns/rest-api-interface.json",
+  "title": "REST API Interface",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["host", "port", "basePath", "authentication"],
+  "properties": {
+    "host": {
+      "type": "string",
+      "description": "DNS name or host for the API endpoint."
+    },
+    "port": {
+      "type": "number",
+      "description": "TCP port for the API endpoint."
+    },
+    "basePath": {
+      "type": "string",
+      "description": "Base path for API routes."
+    },
+    "authentication": {
+      "type": "string",
+      "enum": ["OAuth2", "API-Key", "None"],
+      "description": "Authentication scheme for the API."
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable interface description."
+    },
+    "version": {
+      "type": "string",
+      "description": "API version label."
+    }
+  }
+}

@@ -1,0 +1,992 @@
+{
+  "$schema": "https://calm.finos.org/release/1.1/meta/calm.json",
+  "adrs": [
+    "docs/adr/0001-use-message-queue-for-async-processing.md",
+    "docs/adr/0002-use-oauth2-for-api-authentication.md"
+  ],
+  "metadata": {
+    "owner": "ecommerce-platform@example.com",
+    "version": "1.0.0",
+    "created": "2025-12-26",
+    "description": "E-commerce order processing platform",
+    "tags": [
+      "ecommerce",
+      "microservices",
+      "orders"
+    ],
+    "monitoring": {
+      "grafana-dashboard": "https://grafana.example.com/d/ecommerce-overview",
+      "kibana-logs": "https://kibana.example.com/app/discover#/ecommerce-*",
+      "pagerduty-service": "https://pagerduty.example.com/services/ECOMMERCE",
+      "statuspage": "https://status.example.com",
+      "metrics-retention": "30 days",
+      "log-retention": "90 days"
+    }
+  },
+  "controls": {
+    "security": {
+      "description": "Data encryption and secure communication requirements",
+      "requirements": [
+        {
+          "requirement-url": "https://internal-policy.example.com/security/encryption-at-rest",
+          "config": {
+            "algorithm": "AES-256",
+            "scope": "all-data-stores"
+          }
+        },
+        {
+          "requirement-url": "https://internal-policy.example.com/security/tls-1-3-minimum",
+          "config-url": "https://configs.example.com/security/tls-config.yaml"
+        }
+      ]
+    },
+    "performance": {
+      "description": "System-wide performance and scalability requirements",
+      "requirements": [
+        {
+          "requirement-url": "https://internal-policy.example.com/performance/response-time-sla",
+          "config": {
+            "p99-latency-ms": 200,
+            "p95-latency-ms": 100
+          }
+        },
+        {
+          "requirement-url": "https://internal-policy.example.com/performance/availability-target",
+          "config-url": "https://configs.example.com/infra/ha-config.yaml"
+        }
+      ]
+    },
+    "high-availability": {
+      "description": "Platform-wide availability targets",
+      "requirements": [
+        {
+          "requirement-url": "https://internal-policy.example.com/resilience/high-availability",
+          "config": {
+            "uptime-sla": "99.9%"
+          }
+        }
+      ]
+    }
+  },
+  "flows": [
+    {
+      "unique-id": "order-processing-flow",
+      "name": "Customer Order Processing",
+      "description": "End-to-end flow from customer placing an order to payment confirmation",
+      "controls": {
+        "audit": {
+          "description": "All order processing steps must be logged for audit compliance",
+          "requirements": [
+            {
+              "requirement-url": "https://internal-policy.example.com/audit/transaction-logging",
+              "config": {
+                "log-level": "detailed",
+                "retention-days": 365
+              }
+            }
+          ]
+        }
+      },
+      "transitions": [
+        {
+          "relationship-unique-id": "customer-interacts-load-balancer",
+          "sequence-number": 1,
+          "description": "Customer submits order via web interface",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "load-balancer-connects-api-gateway-1",
+          "sequence-number": 2,
+          "description": "Load balancer routes request to API Gateway 1",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "api-gateway-1-connects-order-service",
+          "sequence-number": 3,
+          "description": "API Gateway routes order to Order Service",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "order-service-connects-message-broker",
+          "sequence-number": 4,
+          "description": "Order Service publishes payment request",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "payment-service-connects-message-broker",
+          "sequence-number": 5,
+          "description": "Payment Service consumes payment request",
+          "direction": "destination-to-source"
+        }
+      ],
+      "metadata": {
+        "business-impact": "Customers cannot complete purchases - direct revenue loss",
+        "degraded-behavior": "Orders queue in message broker; processed when service recovers",
+        "customer-communication": "Display 'Order processing delayed' message",
+        "sla": "99.9% availability, 30s p99 latency"
+      }
+    },
+    {
+      "unique-id": "inventory-check-flow",
+      "name": "Inventory Stock Check",
+      "description": "Admin checks and updates inventory stock levels",
+      "transitions": [
+        {
+          "relationship-unique-id": "admin-interacts-load-balancer",
+          "sequence-number": 1,
+          "description": "Admin requests inventory status",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "load-balancer-connects-api-gateway-1",
+          "sequence-number": 2,
+          "description": "Load balancer routes request to API Gateway 1",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "api-gateway-1-connects-inventory-service",
+          "sequence-number": 3,
+          "description": "Route to inventory service",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "inventory-service-connects-inventory-db",
+          "sequence-number": 4,
+          "description": "Query current stock levels",
+          "direction": "source-to-destination"
+        },
+        {
+          "relationship-unique-id": "inventory-service-connects-inventory-db",
+          "sequence-number": 5,
+          "description": "Return stock data",
+          "direction": "destination-to-source"
+        },
+        {
+          "relationship-unique-id": "api-gateway-1-connects-inventory-service",
+          "sequence-number": 6,
+          "description": "Return inventory report",
+          "direction": "destination-to-source"
+        }
+      ],
+      "metadata": {
+        "business-impact": "Stock levels may be inaccurate - risk of overselling",
+        "degraded-behavior": "Fall back to cached inventory; flag orders for manual review",
+        "customer-communication": "Display 'Stock availability being confirmed'",
+        "sla": "99.5% availability, 500ms p99 latency"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "unique-id": "ecommerce-platform",
+      "node-type": "system",
+      "name": "E-Commerce Platform",
+      "description": "Order processing platform composed of customer-facing services and data stores.",
+      "metadata": {}
+    },
+    {
+      "unique-id": "customer",
+      "node-type": "actor",
+      "name": "Customer",
+      "description": "End user placing orders via the storefront.",
+      "metadata": {}
+    },
+    {
+      "unique-id": "admin",
+      "node-type": "actor",
+      "name": "Admin",
+      "description": "Operations user managing inventory and order issues.",
+      "metadata": {}
+    },
+    {
+      "unique-id": "load-balancer",
+      "node-type": "service",
+      "name": "Load Balancer",
+      "description": "High-availability entry point routing traffic to API gateways.",
+      "interfaces": [
+        {
+          "unique-id": "lb-https",
+          "protocol": "HTTPS",
+          "host": "lb.ecommerce.example.com",
+          "port": 443,
+          "path": "/"
+        }
+      ],
+      "metadata": {
+        "owner": "platform-team",
+        "deployment-type": "managed-lb",
+        "ha-mode": "active-active",
+        "oncall-slack": "#oncall-platform",
+        "health-endpoint": "/health",
+        "runbook": "https://runbooks.example.com/load-balancer",
+        "tier": "tier-1",
+        "dependencies": [
+          "api-gateway-1",
+          "api-gateway-2"
+        ],
+        "dashboard": "https://grafana.example.com/d/load-balancer",
+        "log-query": "service:load-balancer",
+        "alerts": [
+          "LB-High-Latency",
+          "LB-5xx-Rate"
+        ]
+      }
+    },
+    {
+      "unique-id": "api-gateway-1",
+      "node-type": "service",
+      "name": "API Gateway 1",
+      "description": "Public entry point for customer and admin requests.",
+      "interfaces": [
+        {
+          "unique-id": "public-api-1",
+          "protocol": "HTTPS",
+          "host": "api-1.ecommerce.example.com",
+          "port": 443,
+          "path": "/"
+        }
+      ],
+      "metadata": {
+        "owner": "platform-team",
+        "repository": "https://github.com/example/api-gateway",
+        "deployment-type": "container",
+        "sla-tier": "tier-1",
+        "ha-role": "active",
+        "instance": "1",
+        "oncall-slack": "#oncall-platform",
+        "health-endpoint": "/health",
+        "runbook": "https://runbooks.example.com/api-gateway",
+        "tier": "tier-1",
+        "dependencies": [
+          "order-service",
+          "inventory-service"
+        ],
+        "dashboard": "https://grafana.example.com/d/api-gateway",
+        "log-query": "service:api-gateway-1",
+        "alerts": [
+          "APIGW-5xx-Rate",
+          "APIGW-High-Latency"
+        ]
+      },
+      "controls": {
+        "performance": {
+          "description": "API Gateway rate limiting and caching requirements",
+          "requirements": [
+            {
+              "requirement-url": "https://internal-policy.example.com/performance/rate-limiting",
+              "config-url": "https://configs.example.com/gateway/rate-limits.yaml"
+            },
+            {
+              "requirement-url": "https://internal-policy.example.com/performance/caching-policy",
+              "config": {
+                "default-ttl-seconds": 300,
+                "cache-control": "private"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "api-gateway-2",
+      "node-type": "service",
+      "name": "API Gateway 2",
+      "description": "Public entry point for customer and admin requests.",
+      "interfaces": [
+        {
+          "unique-id": "public-api-2",
+          "protocol": "HTTPS",
+          "host": "api-2.ecommerce.example.com",
+          "port": 443,
+          "path": "/"
+        }
+      ],
+      "metadata": {
+        "owner": "platform-team",
+        "repository": "https://github.com/example/api-gateway",
+        "deployment-type": "container",
+        "sla-tier": "tier-1",
+        "ha-role": "active",
+        "instance": "2",
+        "oncall-slack": "#oncall-platform",
+        "health-endpoint": "/health",
+        "runbook": "https://runbooks.example.com/api-gateway",
+        "tier": "tier-1",
+        "dependencies": [
+          "order-service",
+          "inventory-service"
+        ],
+        "dashboard": "https://grafana.example.com/d/api-gateway",
+        "log-query": "service:api-gateway-2",
+        "alerts": [
+          "APIGW-5xx-Rate",
+          "APIGW-High-Latency"
+        ]
+      },
+      "controls": {
+        "performance": {
+          "description": "API Gateway rate limiting and caching requirements",
+          "requirements": [
+            {
+              "requirement-url": "https://internal-policy.example.com/performance/rate-limiting",
+              "config-url": "https://configs.example.com/gateway/rate-limits.yaml"
+            },
+            {
+              "requirement-url": "https://internal-policy.example.com/performance/caching-policy",
+              "config": {
+                "default-ttl-seconds": 300,
+                "cache-control": "private"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "order-service",
+      "node-type": "service",
+      "name": "Order Service",
+      "description": "Creates and tracks customer orders.",
+      "interfaces": [
+        {
+          "unique-id": "order-api",
+          "protocol": "HTTP",
+          "host": "order.internal.example.com",
+          "port": 8080,
+          "path": "/orders"
+        }
+      ],
+      "metadata": {
+        "owner": "orders-team",
+        "repository": "https://github.com/example/order-service",
+        "deployment-type": "container",
+        "sla-tier": "tier-1",
+        "oncall-slack": "#oncall-orders",
+        "health-endpoint": "/actuator/health",
+        "runbook": "https://runbooks.example.com/order-service",
+        "tier": "tier-1",
+        "dependencies": [
+          "message-broker",
+          "order-database-primary",
+          "order-database-replica"
+        ],
+        "dashboard": "https://grafana.example.com/d/order-service",
+        "log-query": "service:order-service",
+        "alerts": [
+          "ORDER-5xx-Rate",
+          "ORDER-High-Latency"
+        ],
+        "failure-modes": [
+          {
+            "symptom": "HTTP 503 errors",
+            "likely-cause": "Database connection pool exhausted",
+            "check": "Check connection pool metrics in Grafana dashboard",
+            "remediation": "Scale up service replicas or increase pool size",
+            "escalation": "If persists > 5min, page DBA team"
+          },
+          {
+            "symptom": "High latency (>2s p99)",
+            "likely-cause": "Payment service degradation",
+            "check": "Check payment-service health and circuit breaker status",
+            "remediation": "Circuit breaker should open automatically; check fallback queue",
+            "escalation": "Contact payments-team if circuit breaker not triggering"
+          },
+          {
+            "symptom": "Order validation failures",
+            "likely-cause": "Inventory service returning stale data",
+            "check": "Verify inventory-service cache TTL and database replication lag",
+            "remediation": "Clear inventory cache; check replica sync status",
+            "escalation": "Contact platform-team for cache issues"
+          }
+        ]
+      },
+      "controls": {
+        "circuit-breaker": {
+          "description": "Circuit breaker thresholds for downstream dependencies",
+          "requirements": [
+            {
+              "requirement-url": "https://internal-policy.example.com/resilience/circuit-breaker",
+              "config": {
+                "failure-threshold": 5,
+                "window-seconds": 30,
+                "reset-seconds": 60
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "inventory-service",
+      "node-type": "service",
+      "name": "Inventory Service",
+      "description": "Manages stock availability and reservations.",
+      "interfaces": [
+        {
+          "unique-id": "inventory-api",
+          "protocol": "HTTP",
+          "host": "inventory.internal.example.com",
+          "port": 8081,
+          "path": "/inventory"
+        }
+      ],
+      "metadata": {
+        "owner": "inventory-team",
+        "repository": "https://github.com/example/inventory-service",
+        "deployment-type": "container",
+        "sla-tier": "tier-2",
+        "oncall-slack": "#oncall-inventory",
+        "health-endpoint": "/actuator/health",
+        "runbook": "https://runbooks.example.com/inventory-service",
+        "tier": "tier-2",
+        "dependencies": [
+          "inventory-db"
+        ],
+        "dashboard": "https://grafana.example.com/d/inventory-service",
+        "log-query": "service:inventory-service",
+        "alerts": [
+          "INV-5xx-Rate",
+          "INV-Cache-Miss"
+        ],
+        "failure-modes": [
+          {
+            "symptom": "Inventory reads returning stale data",
+            "likely-cause": "Cache TTL too long or replica lag",
+            "check": "Check cache hit ratio and replication lag metrics",
+            "remediation": "Invalidate cache and verify replica health",
+            "escalation": "Contact inventory-team if lag persists"
+          },
+          {
+            "symptom": "High error rate on stock updates",
+            "likely-cause": "Database write contention",
+            "check": "Review database lock metrics and slow query log",
+            "remediation": "Throttle updates and scale write capacity",
+            "escalation": "Page DBA team if lock contention continues"
+          }
+        ]
+      }
+    },
+    {
+      "unique-id": "payment-service",
+      "node-type": "service",
+      "name": "Payment Service",
+      "description": "Processes customer payments and captures funds.",
+      "interfaces": [
+        {
+          "unique-id": "payment-api",
+          "protocol": "HTTP",
+          "host": "payment.internal.example.com",
+          "port": 8082,
+          "path": "/payments"
+        }
+      ],
+      "metadata": {
+        "owner": "payments-team",
+        "repository": "https://github.com/example/payment-service",
+        "deployment-type": "container",
+        "sla-tier": "tier-1",
+        "oncall-slack": "#oncall-payments",
+        "health-endpoint": "/actuator/health",
+        "runbook": "https://runbooks.example.com/payment-service",
+        "tier": "tier-1",
+        "dependencies": [
+          "message-broker"
+        ],
+        "dashboard": "https://grafana.example.com/d/payment-service",
+        "log-query": "service:payment-service",
+        "alerts": [
+          "PAY-5xx-Rate",
+          "PAY-Queue-Backlog"
+        ],
+        "failure-modes": [
+          {
+            "symptom": "Queue backlog growing rapidly",
+            "likely-cause": "Payment workers down or throttled",
+            "check": "Check worker autoscaling and broker queue depth",
+            "remediation": "Scale payment workers and clear failed messages",
+            "escalation": "Page payments-team if backlog persists > 10min"
+          },
+          {
+            "symptom": "Timeouts calling payment provider",
+            "likely-cause": "External provider latency or outage",
+            "check": "Check provider status page and outbound latency metrics",
+            "remediation": "Enable retry with backoff; switch to secondary provider",
+            "escalation": "Notify vendor support and incident commander"
+          }
+        ]
+      },
+      "controls": {
+        "compliance": {
+          "description": "PCI-DSS compliance for payment processing",
+          "requirements": [
+            {
+              "requirement-url": "https://www.pcisecuritystandards.org/documents/PCI-DSS-v4.0",
+              "config-url": "https://configs.example.com/compliance/pci-dss-config.json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "order-database-cluster",
+      "node-type": "system",
+      "name": "Order Database Cluster",
+      "description": "Primary/replica database cluster for orders.",
+      "metadata": {
+        "owner": "orders-team",
+        "replication-mode": "async"
+      },
+      "controls": {
+        "failover": {
+          "description": "Database failover objectives",
+          "requirements": [
+            {
+              "requirement-url": "https://internal-policy.example.com/resilience/failover",
+              "config": {
+                "rto-minutes": 5,
+                "rpo-minutes": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "order-database-primary",
+      "node-type": "database",
+      "name": "Order Database Primary",
+      "description": "Stores order records, statuses, and history.",
+      "interfaces": [
+        {
+          "unique-id": "order-db-primary-conn",
+          "protocol": "JDBC",
+          "host": "order-db-primary.internal.example.com",
+          "port": 5432,
+          "database": "orders"
+        }
+      ],
+      "metadata": {
+        "owner": "orders-team",
+        "repository": "https://github.com/example/order-db",
+        "deployment-type": "managed-database",
+        "sla-tier": "tier-1",
+        "role": "primary",
+        "replication-mode": "async",
+        "backup-schedule": "daily 02:00 UTC",
+        "restore-time": "45 minutes",
+        "dba-contact": "dba-orders@example.com"
+      }
+    },
+    {
+      "unique-id": "order-database-replica",
+      "node-type": "database",
+      "name": "Order Database Replica",
+      "description": "Stores order records, statuses, and history.",
+      "interfaces": [
+        {
+          "unique-id": "order-db-replica-conn",
+          "protocol": "JDBC",
+          "host": "order-db-replica.internal.example.com",
+          "port": 5432,
+          "database": "orders"
+        }
+      ],
+      "metadata": {
+        "owner": "orders-team",
+        "repository": "https://github.com/example/order-db",
+        "deployment-type": "managed-database",
+        "sla-tier": "tier-1",
+        "role": "replica",
+        "replication-mode": "async",
+        "backup-schedule": "daily 02:00 UTC",
+        "restore-time": "45 minutes",
+        "dba-contact": "dba-orders@example.com"
+      }
+    },
+    {
+      "unique-id": "inventory-db",
+      "node-type": "database",
+      "name": "Inventory Database",
+      "description": "Stores product stock and reservation data.",
+      "interfaces": [
+        {
+          "unique-id": "inventory-db-conn",
+          "protocol": "JDBC",
+          "host": "inventory-db.internal.example.com",
+          "port": 5432,
+          "database": "inventory"
+        }
+      ],
+      "metadata": {
+        "owner": "inventory-team",
+        "repository": "https://github.com/example/inventory-db",
+        "deployment-type": "managed-database",
+        "sla-tier": "tier-2",
+        "backup-schedule": "daily 03:00 UTC",
+        "restore-time": "60 minutes",
+        "dba-contact": "dba-inventory@example.com"
+      }
+    },
+    {
+      "unique-id": "message-broker",
+      "node-type": "system",
+      "name": "Message Broker",
+      "description": "RabbitMQ broker for asynchronous order processing.",
+      "interfaces": [
+        {
+          "unique-id": "amqp",
+          "protocol": "AMQP",
+          "host": "mq.internal.example.com",
+          "port": 5672
+        }
+      ],
+      "metadata": {
+        "owner": "platform-team",
+        "adr": "docs/adr/0001-use-message-queue-for-async-processing.md"
+      }
+    },
+    {
+      "unique-id": "order-queue",
+      "node-type": "data-asset",
+      "name": "Order Queue",
+      "description": "Queue for asynchronous order payment processing.",
+      "metadata": {
+        "owner": "platform-team"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "customer-interacts-load-balancer",
+      "relationship-type": {
+        "interacts": {
+          "actor": "customer",
+          "nodes": [
+            "load-balancer"
+          ]
+        }
+      },
+      "description": "Customer submits orders through the load balancer."
+    },
+    {
+      "unique-id": "admin-interacts-load-balancer",
+      "relationship-type": {
+        "interacts": {
+          "actor": "admin",
+          "nodes": [
+            "load-balancer"
+          ]
+        }
+      },
+      "description": "Admin manages inventory via the load balancer."
+    },
+    {
+      "unique-id": "api-gateway-1-connects-order-service",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "api-gateway-1",
+            "interfaces": [
+              "public-api-1"
+            ]
+          },
+          "destination": {
+            "node": "order-service",
+            "interfaces": [
+              "order-api"
+            ]
+          }
+        }
+      },
+      "description": "API Gateway 1 routes order requests to the order service.",
+      "metadata": {
+        "latency-sla": "< 150ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "api-gateway-1-connects-inventory-service",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "api-gateway-1",
+            "interfaces": [
+              "public-api-1"
+            ]
+          },
+          "destination": {
+            "node": "inventory-service",
+            "interfaces": [
+              "inventory-api"
+            ]
+          }
+        }
+      },
+      "description": "API Gateway 1 routes inventory checks to the inventory service.",
+      "metadata": {
+        "latency-sla": "< 150ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "order-service-connects-order-db-primary",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "order-service",
+            "interfaces": [
+              "order-api"
+            ]
+          },
+          "destination": {
+            "node": "order-database-primary",
+            "interfaces": [
+              "order-db-primary-conn"
+            ]
+          }
+        }
+      },
+      "description": "Persists orders to the primary order database.",
+      "metadata": {
+        "latency-sla": "< 50ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "inventory-service-connects-inventory-db",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "inventory-service",
+            "interfaces": [
+              "inventory-api"
+            ]
+          },
+          "destination": {
+            "node": "inventory-db",
+            "interfaces": [
+              "inventory-db-conn"
+            ]
+          }
+        }
+      },
+      "description": "Reads and updates inventory availability.",
+      "metadata": {
+        "latency-sla": "< 80ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "ecommerce-platform-composed-of-core-services",
+      "relationship-type": {
+        "composed-of": {
+          "container": "ecommerce-platform",
+          "nodes": [
+            "load-balancer",
+            "api-gateway-1",
+            "api-gateway-2",
+            "order-service",
+            "inventory-service",
+            "payment-service",
+            "order-database-cluster",
+            "order-database-primary",
+            "order-database-replica",
+            "inventory-db",
+            "message-broker",
+            "order-queue"
+          ]
+        }
+      },
+      "description": "E-commerce platform composed of core services and data stores."
+    },
+    {
+      "unique-id": "load-balancer-connects-api-gateway-1",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "load-balancer",
+            "interfaces": [
+              "lb-https"
+            ]
+          },
+          "destination": {
+            "node": "api-gateway-1",
+            "interfaces": [
+              "public-api-1"
+            ]
+          }
+        }
+      },
+      "description": "Load balancer routes traffic to API Gateway 1.",
+      "metadata": {
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "load-balancer-connects-api-gateway-2",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "load-balancer",
+            "interfaces": [
+              "lb-https"
+            ]
+          },
+          "destination": {
+            "node": "api-gateway-2",
+            "interfaces": [
+              "public-api-2"
+            ]
+          }
+        }
+      },
+      "description": "Load balancer routes traffic to API Gateway 2.",
+      "metadata": {
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "api-gateway-2-connects-order-service",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "api-gateway-2",
+            "interfaces": [
+              "public-api-2"
+            ]
+          },
+          "destination": {
+            "node": "order-service",
+            "interfaces": [
+              "order-api"
+            ]
+          }
+        }
+      },
+      "description": "API Gateway 2 routes order requests to the order service.",
+      "metadata": {
+        "latency-sla": "< 150ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "api-gateway-2-connects-inventory-service",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "api-gateway-2",
+            "interfaces": [
+              "public-api-2"
+            ]
+          },
+          "destination": {
+            "node": "inventory-service",
+            "interfaces": [
+              "inventory-api"
+            ]
+          }
+        }
+      },
+      "description": "API Gateway 2 routes inventory checks to the inventory service.",
+      "metadata": {
+        "latency-sla": "< 150ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "order-service-connects-order-db-replica",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "order-service",
+            "interfaces": [
+              "order-api"
+            ]
+          },
+          "destination": {
+            "node": "order-database-replica",
+            "interfaces": [
+              "order-db-replica-conn"
+            ]
+          }
+        }
+      },
+      "description": "Reads order history from the replica database.",
+      "metadata": {
+        "latency-sla": "< 80ms",
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "order-database-cluster-composed-of-nodes",
+      "relationship-type": {
+        "composed-of": {
+          "container": "order-database-cluster",
+          "nodes": [
+            "order-database-primary",
+            "order-database-replica"
+          ]
+        }
+      },
+      "description": "Order database cluster composed of primary and replica nodes."
+    },
+    {
+      "unique-id": "message-broker-composed-of-order-queue",
+      "relationship-type": {
+        "composed-of": {
+          "container": "message-broker",
+          "nodes": [
+            "order-queue"
+          ]
+        }
+      },
+      "description": "Message broker hosts the order queue."
+    },
+    {
+      "unique-id": "order-service-connects-message-broker",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "order-service",
+            "interfaces": [
+              "order-api"
+            ]
+          },
+          "destination": {
+            "node": "message-broker",
+            "interfaces": [
+              "amqp"
+            ]
+          }
+        }
+      },
+      "description": "Order service publishes payment requests to the broker.",
+      "metadata": {
+        "monitoring": true
+      }
+    },
+    {
+      "unique-id": "payment-service-connects-message-broker",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "payment-service",
+            "interfaces": [
+              "payment-api"
+            ]
+          },
+          "destination": {
+            "node": "message-broker",
+            "interfaces": [
+              "amqp"
+            ]
+          }
+        }
+      },
+      "description": "Payment service consumes payment requests from the broker.",
+      "metadata": {
+        "monitoring": true
+      }
+    }
+  ]
+}
