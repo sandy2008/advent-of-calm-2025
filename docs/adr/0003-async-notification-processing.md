@@ -1,6 +1,6 @@
 # 3. Use Asynchronous Notification Processing
 
-Date: 2024-12-22
+Date: 2025-12
 
 ## Status
 Accepted

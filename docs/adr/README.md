@@ -22,8 +22,9 @@ All ADRs in this directory are linked from `architectures/ecommerce-platform.jso
 
 | ADR | Title | Date |
 |-----|-------|------|
-| [0001](0001-use-message-queue-for-async-processing.md) | Use Message Queue for Asynchronous Order Processing | 2024-12-15 |
-| [0002](0002-use-oauth2-for-api-authentication.md) | Use OAuth2 for API Authentication | 2024-12-15 |
+| [0001](0001-use-message-queue-for-async-processing.md) | Use Message Queue for Asynchronous Order Processing | 2025-12 |
+| [0002](0002-use-oauth2-for-api-authentication.md) | Use OAuth2 for API Authentication | 2025-12 |
+| [0003](0003-async-notification-processing.md) | Use Asynchronous Notification Processing | 2025-12 |
 
 ### Superseded
 None yet.

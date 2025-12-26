@@ -1,6 +1,6 @@
 # 2. Use OAuth2 for API Authentication
 
-Date: 2024-12-15
+Date: 2025-12
 
 ## Status
 Accepted
